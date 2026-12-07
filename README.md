@@ -4,6 +4,30 @@ Exact 5-nearest-neighbor classification on a Pi Zero 2 W running 32-bit Raspberr
 
 On the full 10,000-image test set, every assembly implementation matched all scikit-learn predictions and scored **96.88%**. The best full-set time was **114.68 s** for `uint8` assembly, compared with **541.83 s** for scikit-learn's `float32` baseline. The same-dtype `float32` result was **463.14 s**. See the [inference report](reports/inference.md) for batch sizes, accuracy checks, and worker configuration.
 
+## Inference by test batch size
+
+| Test images | Assembly `uint8`, no norms | Assembly `uint8`, prepared norms | Assembly `float32` | scikit-learn `float32` | Correct, all methods |
+|---:|---:|---:|---:|---:|---:|
+| 1 | **0.0399 s** | 0.0442 s | 0.1187 s | 1.5064 s | 1/1 |
+| 16 | **0.6336 s** | 0.7009 s | 1.7701 s | 3.0179 s | 16/16 |
+| 128 | **5.0661 s** | 5.6044 s | 14.0678 s | 14.7792 s | 126/128 |
+| 10,000 | **114.68 s** | 137.21 s | 463.14 s | 541.83 s | 9,688/10,000 |
+
+The first three rows are medians of three runs on one pinned core. The full test set was timed once per method with four pinned workers. [Inference report](reports/inference.md#batch-sizes-and-full-mnist-test-set)
+
+## Fit and norm preparation
+
+All values are median fit times in milliseconds for 60,000 training images in RAM. The deferred total includes fit and subsequent norm preparation. Scikit-learn uses `n_jobs` for neighbor search, so its fit timings stay nearly flat.
+
+| Assembly workers / sklearn `n_jobs` | Assembly `uint8` no norms | Assembly `uint8` eager norms | Assembly `uint8` deferred total | sklearn `uint8` | Assembly `float32` eager norms | sklearn `float32` |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | **0.27** | 27.09 | 27.27 | 25.18 | 85.47 | 165.76 |
+| 2 | 0.74 | **24.37** | **24.35** | 25.18 | **82.88** | 165.78 |
+| 3 | 1.04 | 26.06 | 26.15 | 25.18 | 86.10 | 165.66 |
+| 4 | 1.45 | 27.69 | 27.48 | 25.13 | 90.18 | 165.75 |
+
+[Multicore fit and norm-preparation report](reports/multicore-fit.md#final-norm-mode-matrix)
+
 ## Source and reports
 
 | Item | Location |
