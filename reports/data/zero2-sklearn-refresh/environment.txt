@@ -1,0 +1,13 @@
+Raspberry Pi Zero 2 W Rev 1.0
+armv7l
+PRETTY_NAME="Raspbian GNU/Linux 11 (bullseye)"
+Python 3.9.2
+ondemand
+MNIST SHA-256
+bb4813b12a37b1afec37b305bd60ba99bc64ef1addf61c82157ace9812fa7439
+Fit pinned to CPU 2; inference CPU order 2, 3, 1, 0; full inference checkpoint saves excluded from timing.
+               total        used        free      shared  buff/cache   available
+Mem:             426          66          96           2         263         301
+Swap:              2           0           2
+NumPy 2.0.2 SciPy 1.13.1 scikit-learn 1.6.1
+Thread pools: [('openblas', 1), ('openmp', 1)]

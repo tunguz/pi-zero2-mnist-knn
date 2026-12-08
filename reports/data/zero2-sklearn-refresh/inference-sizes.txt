@@ -1,0 +1,37 @@
+scikit-learn 1.6.1. CPU order (2, 3, 1, 0). All 60,000 training rows per model.
+Available memory before loading: 249.5 MiB
+Previously completed: Assembly float32, 1 images
+Starting Scikit-learn float32, 1 images
+Completed Scikit-learn float32, 1: 1.5082 s, 1/1 correct
+Previously completed: Assembly float32, 16 images
+Starting Scikit-learn float32, 16 images
+Completed Scikit-learn float32, 16: 3.0470 s, 16/16 correct
+Previously completed: Assembly float32, 128 images
+Starting Scikit-learn float32, 128 images
+Completed Scikit-learn float32, 128: 14.9065 s, 126/128 correct
+Available memory before loading: 248.0 MiB
+Previously completed: Assembly float32, 10000 images
+Starting Scikit-learn float32, 10000 images
+Progress Scikit-learn float32: 256/10000 images in 10.5 s
+Progress Scikit-learn float32: 1792/10000 images in 69.6 s
+Progress Scikit-learn float32: 3328/10000 images in 129.9 s
+Progress Scikit-learn float32: 4608/10000 images in 185.9 s
+Progress Scikit-learn float32: 5888/10000 images in 244.6 s
+Progress Scikit-learn float32: 7168/10000 images in 304.9 s
+Progress Scikit-learn float32: 8448/10000 images in 365.0 s
+Progress Scikit-learn float32: 9728/10000 images in 425.1 s
+Progress Scikit-learn float32: 10000/10000 images in 440.3 s
+Completed Scikit-learn float32, 10000: 440.2905 s, 9688/10000 correct
+Agreement Assembly uint8, no norms vs scikit-learn, 1: 1/1
+Agreement Assembly uint8, prepared norms vs scikit-learn, 1: 1/1
+Agreement Assembly float32 vs scikit-learn, 1: 1/1
+Agreement Assembly uint8, no norms vs scikit-learn, 16: 16/16
+Agreement Assembly uint8, prepared norms vs scikit-learn, 16: 16/16
+Agreement Assembly float32 vs scikit-learn, 16: 16/16
+Agreement Assembly uint8, no norms vs scikit-learn, 128: 128/128
+Agreement Assembly uint8, prepared norms vs scikit-learn, 128: 128/128
+Agreement Assembly float32 vs scikit-learn, 128: 128/128
+Agreement Assembly uint8, no norms vs scikit-learn, 10000: 10000/10000
+Agreement Assembly uint8, prepared norms vs scikit-learn, 10000: 10000/10000
+Agreement Assembly float32 vs scikit-learn, 10000: 10000/10000
+Complete. Zero swap used by inference process.
