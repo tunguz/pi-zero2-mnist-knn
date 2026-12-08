@@ -1,0 +1,24 @@
+Assembly uint8, no norms, fit, original 0.187 ms, optimized 0.179 ms
+Assembly uint8, no norms, 1 images, original 0.0401 s, optimized 0.0296 s, 1/1 correct
+Assembly uint8, no norms, 16 images, original 0.6333 s, optimized 0.2735 s, 16/16 correct
+Assembly uint8, no norms, 128 images, original 5.0664 s, optimized 2.0175 s, 126/128 correct
+Assembly uint8, no norms, starting full optimized test set
+Assembly uint8, no norms, optimized 10000/10000 images in 40.8 s
+Assembly uint8, prepared norms, fit, original 27.118 ms, optimized 27.102 ms
+Assembly uint8, prepared norms, 1 images, original 0.0442 s, optimized 0.0296 s, 1/1 correct
+Assembly uint8, prepared norms, 16 images, original 0.7010 s, optimized 0.2720 s, 16/16 correct
+Assembly uint8, prepared norms, 128 images, original 5.6074 s, optimized 2.0039 s, 126/128 correct
+Assembly uint8, prepared norms, starting full optimized test set
+Assembly uint8, prepared norms, optimized 10000/10000 images in 40.5 s
+Available memory before loading: 276.4 MiB
+Assembly float32, fit, original 85.536 ms, optimized 85.290 ms
+Assembly float32, 1 images, original 0.1167 s, optimized 0.0595 s, 1/1 correct
+Assembly float32, 16 images, original 1.7682 s, optimized 0.7225 s, 16/16 correct
+Assembly float32, 128 images, original 14.0553 s, optimized 5.3979 s, 126/128 correct
+Assembly float32, starting full optimized test set
+Assembly float32, optimized 3584/10000 images in 59.6 s
+Assembly float32, optimized 7168/10000 images in 118.0 s
+Assembly float32, optimized 10000/10000 images in 161.9 s
+Float32 matched all 320 ordered neighbor indices and squared distances.
+Complete. Zero swap used.
+EXIT 0

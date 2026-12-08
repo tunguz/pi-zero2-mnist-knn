@@ -2,9 +2,36 @@
 
 Exact 5-nearest-neighbor classification on a Pi Zero 2 W running 32-bit Raspberry Pi OS. The A32 NEON implementations keep the 60,000 training images in RAM. One stores pixels as `uint8`, with optional squared-norm preparation. The other uses `float32` and searches in training blocks with direct squared differences. Both use uniform voting and break ties by lower training index or lower digit label.
 
-On the full 10,000-image test set, every assembly implementation matched all scikit-learn predictions and scored **96.88%**. The best full-set time was **114.68 s** for `uint8` assembly, compared with **541.83 s** for scikit-learn's `float32` baseline. The same-dtype `float32` result was **463.14 s**. See the [inference report](reports/inference.md) for batch sizes, accuracy checks, and worker configuration.
+## ARM32 optimization benchmarks
+
+The original and optimized kernels ran on the same Pi Zero 2 W with all 60,000 training images in RAM. The optimized kernels matched all original predictions and scored **96.88%** on the full test set.
+
+### Inference before and after optimization
+
+Cells show original → optimized seconds, with the speedup in parentheses. The 1-, 16-, and 128-image results are medians of three paired runs on one pinned core. The 10,000-image comparison uses the earlier original results and a new optimized run, each timed once per method on four pinned workers.
+
+| Test images | Assembly `uint8`, no norms | Assembly `uint8`, prepared norms | Assembly `float32` | Correct, all methods |
+|---:|---:|---:|---:|---:|
+| 1 | 0.0401 → 0.0296 (1.36×) | 0.0442 → 0.0296 (1.49×) | 0.1167 → 0.0595 (1.96×) | 1/1 |
+| 16 | 0.6333 → 0.2735 (2.32×) | 0.7010 → 0.2720 (2.58×) | 1.7682 → 0.7225 (2.45×) | 16/16 |
+| 128 | 5.0664 → 2.0175 (2.51×) | 5.6074 → 2.0039 (2.80×) | 14.0553 → 5.3979 (2.60×) | 126/128 |
+| 10,000 | 114.6751 → 40.8128 (2.81×) | 137.2111 → 40.4824 (3.39×) | 463.1361 → 161.9440 (2.86×) | 9,688/10,000 |
+
+### Fit before and after optimization
+
+Median milliseconds from nine timed fits per implementation on one pinned core, with input arrays already loaded. The norm buffers matched exactly.
+
+| Fit path | Original (ms) | Optimized (ms) | Speedup |
+|---|---:|---:|---:|
+| Assembly `uint8`, no norms | 0.187 | 0.179 | 1.04× |
+| Assembly `uint8`, eager norms | 27.118 | 27.102 | 1.00× |
+| Assembly `float32`, eager norms | 85.536 | 85.290 | 1.00× |
+
+[Optimization report and methodology](reports/zero2-optimization.md) · [Raw timings and predictions](reports/data/zero2-optimization)
 
 ## Inference by test batch size
+
+On the full 10,000-image test set, every assembly implementation matched all scikit-learn predictions and scored **96.88%**. The best full-set time was **114.68 s** for `uint8` assembly, compared with **541.83 s** for scikit-learn's `float32` baseline. The same-dtype `float32` result was **463.14 s**. These timings are from the original kernels. See the [original inference report](reports/inference.md) for the measurement setup.
 
 | Test images | Assembly `uint8`, no norms | Assembly `uint8`, prepared norms | Assembly `float32` | scikit-learn `float32` | Correct, all methods |
 |---:|---:|---:|---:|---:|---:|
@@ -17,7 +44,7 @@ The first three rows are medians of three runs on one pinned core. The full test
 
 ## Fit and norm preparation
 
-All values are median fit times in milliseconds for 60,000 training images in RAM. The deferred total includes fit and subsequent norm preparation. Scikit-learn uses `n_jobs` for neighbor search, so its fit timings stay nearly flat.
+The original fit sweep reports median times in milliseconds for 60,000 training images in RAM. The deferred total includes fit and subsequent norm preparation. Scikit-learn uses `n_jobs` for neighbor search, so its fit timings stay nearly flat.
 
 | Assembly workers / sklearn `n_jobs` | Assembly `uint8` no norms | Assembly `uint8` eager norms | Assembly `uint8` deferred total | sklearn `uint8` | Assembly `float32` eager norms | sklearn `float32` |
 |---:|---:|---:|---:|---:|---:|---:|
@@ -34,6 +61,7 @@ All values are median fit times in milliseconds for 60,000 training images in RA
 |---|---|
 | `uint8` fit, optional norm preparation, and inference | [knn5_mnist_neon.S](knn5_mnist_neon.S) |
 | `float32` fit and blocked inference | [knn5_mnist_fit_f32_neon.S](knn5_mnist_fit_f32_neon.S) |
+| Two-by-two projection for exact batch pruning | [knn5_mnist_project.c](knn5_mnist_project.c) |
 | C reference built with GCC optimization | [knn5_mnist_reference.c](knn5_mnist_reference.c) |
 | Benchmark entry points and assembly loop experiments | [benchmarks](benchmarks) |
 | Pi benchmark reports and full-set measurement data | [reports](reports/README.md) |

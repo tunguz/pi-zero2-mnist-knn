@@ -5,6 +5,7 @@
 .arm
 .text
 .balign 4
+#include "knn5_labels.inc"
 
 /* void knn5_mnist_expand_f32(const uint8_t *src, uint32_t count,
  *     const float pixel_table[256], float *dst);
@@ -77,12 +78,7 @@ knn5_mnist_fit_f32:
 
     mov     r0, r6
     mov     r1, r7
-.Lcheck_labels_f32:
-    ldrb    r2, [r0], #1
-    cmp     r2, #9
-    bhi     .Linvalid_data
-    subs    r1, r1, #1
-    bne     .Lcheck_labels_f32
+    check_digit_labels .Linvalid_data
 
     mov     r9, r5                 @ Current image pointer
     mov     r10, r7                @ Rows remaining
@@ -113,6 +109,41 @@ knn5_mnist_fit_f32:
     bx      lr
 .size knn5_mnist_fit_f32, .-knn5_mnist_fit_f32
 
+@ Squared differences for sixteen floats. Preserve the original per-lane FMA order.
+.macro float_dist16 train, query
+    vld1.32 {d4-d7}, [\train]!
+    vld1.32 {d16-d19}, [\query]!
+    vsub.f32 q8, q2, q8
+    vsub.f32 q9, q3, q9
+    vfma.f32 q0, q8, q8
+    vfma.f32 q1, q9, q9
+    vld1.32 {d4-d7}, [\train]!
+    vld1.32 {d16-d19}, [\query]!
+    vsub.f32 q8, q2, q8
+    vsub.f32 q9, q3, q9
+    vfma.f32 q10, q8, q8
+    vfma.f32 q11, q9, q9
+.endm
+
+.macro clear_float_accumulators
+    veor    q0, q0, q0
+    veor    q1, q1, q1
+    veor    q10, q10, q10
+    veor    q11, q11, q11
+.endm
+
+.macro reject_float_bound
+    vadd.f32 q12, q0, q1
+    vadd.f32 q13, q10, q11
+    vadd.f32 q12, q12, q13
+    vpadd.f32 d24, d24, d25
+    vpadd.f32 d24, d24, d24
+    vmov.32 r7, d24[0]
+    ldr     r2, [r11, #16]
+    cmp     r7, r2
+    bhs     .Lreject_f32_row
+.endm
+
 /* Update one query's top five for a contiguous slice of training rows.
  * r0=train, r1=row count, r2=query, r3=indices, [sp]=squared distances,
  * [sp+4]=global index of the first training row.
@@ -126,26 +157,28 @@ knn5_mnist_fit_f32:
     ldr     r6, [sp, #44]
     add     r10, r6, r1
 .Lscan_f32:
-    veor    q0, q0, q0
-    veor    q1, q1, q1
-    veor    q10, q10, q10
-    veor    q11, q11, q11
+    /* Check 192 center pixels, then extend to the right. Omitted squares
+     * are nonnegative and the remaining terms keep their accumulation order.
+     */
+    clear_float_accumulators
+    add     r0, r4, #(288 * 4)
+    add     r8, r5, #(288 * 4)
+    .rept 12
+    float_dist16 r0, r8
+    .endr
+    reject_float_bound
+    .rept 9
+    float_dist16 r0, r8
+    .endr
+    reject_float_bound
+
+    @ Recompute survivors in the original full-distance summation order.
+    clear_float_accumulators
     mov     r8, r5
     mov     r12, #7
 .Ldistance_f32_pixels:
     .rept 7
-    vld1.32 {d4-d7}, [r4]!
-    vld1.32 {d16-d19}, [r8]!
-    vsub.f32 q8, q2, q8
-    vsub.f32 q9, q3, q9
-    vfma.f32 q0, q8, q8
-    vfma.f32 q1, q9, q9
-    vld1.32 {d4-d7}, [r4]!
-    vld1.32 {d16-d19}, [r8]!
-    vsub.f32 q8, q2, q8
-    vsub.f32 q9, q3, q9
-    vfma.f32 q10, q8, q8
-    vfma.f32 q11, q9, q9
+    float_dist16 r4, r8
     .endr
     subs    r12, r12, #1
     bne     .Ldistance_f32_pixels
@@ -182,6 +215,9 @@ knn5_mnist_fit_f32:
     cmp     r6, r10
     blo     .Lscan_f32
     pop     {r4-r11, r12, pc}
+.Lreject_f32_row:
+    add     r4, r4, #3136
+    b       .Lnext_f32_row
 
 #ifndef KNN5_F32_BLOCK_ROWS
 #define KNN5_F32_BLOCK_ROWS 128

@@ -9,5 +9,6 @@ These reports record the measured Pi Zero 2 W experiments in chronological order
 | [Multicore fit and norm preparation](multicore-fit.md) | One through four workers, eager and deferred preparation, and scikit-learn `n_jobs` |
 | [Inference](inference.md) | Distance and neighbor checks on 64 images, and timings and accuracy on 1, 16, 128, and all 10,000 test images |
 | [Full inference measurements](data/mnist-inference-sizes.json) | Individual timing runs, counts correct, and predicted digit labels |
+| [ARM32 optimization comparison](zero2-optimization.md) | Original and optimized fit and inference timing, with full-set prediction agreement |
 
 The MNIST experiments use the canonical 60,000 training images and 10,000 test images. Inference and fit timings cover the measured operation after loading and conversion. Any additional work included in a fit, such as building norms, is called out where it matters.

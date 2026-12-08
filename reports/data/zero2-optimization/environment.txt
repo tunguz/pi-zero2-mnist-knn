@@ -1,0 +1,10 @@
+Raspberry Pi Zero 2 W Rev 1.0
+armv7l
+gcc (Raspbian 10.2.1-6+rpi1) 10.2.1 20210110
+Python 3.9.2
+PRETTY_NAME="Raspbian GNU/Linux 11 (bullseye)"
+ondemand
+bb4813b12a37b1afec37b305bd60ba99bc64ef1addf61c82157ace9812fa7439
+               total        used        free      shared  buff/cache   available
+Mem:             426          71         145           0         209         299
+Swap:              5           5           0

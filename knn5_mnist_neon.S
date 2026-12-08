@@ -8,6 +8,7 @@
 .arm
 .text
 .balign 4
+#include "knn5_labels.inc"
 
 @ Process sixteen pixels into two vectors of uint32 dot-product sums.
 .macro accumulate_dot a, b
@@ -17,6 +18,36 @@
     vmull.u8 q9, d5, d7
     vpadal.u16 \a, q8
     vpadal.u16 \b, q9
+.endm
+
+.macro square_byte_group train, query, a, b
+    vld1.8  {d4-d5}, [\train]!
+    vld1.8  {d6-d7}, [\query]!
+    vabd.u8 d4, d4, d6
+    vabd.u8 d5, d5, d7
+    vmull.u8 q8, d4, d4
+    vmull.u8 q9, d5, d5
+    vpadal.u16 \a, q8
+    vpadal.u16 \b, q9
+.endm
+
+.macro clear_byte_accumulators
+    veor    q0, q0, q0
+    veor    q1, q1, q1
+    veor    q10, q10, q10
+    veor    q11, q11, q11
+.endm
+
+.macro reject_byte_bound
+    vadd.i32 q12, q0, q1
+    vadd.i32 q13, q10, q11
+    vadd.i32 q12, q12, q13
+    vpadd.i32 d24, d24, d25
+    vpadd.i32 d24, d24, d24
+    vmov.32 r7, d24[0]
+    ldr     r2, [r11, #16]
+    cmp     r7, r2
+    bhs     .Lreject_image
 .endm
 
 @ Squared norm of one 784-byte image. r0 is the input pointer and result.
@@ -81,33 +112,8 @@ knn5_mnist_fit:
     mov     r8, r12
     mov     r0, r6
     mov     r1, r7
-    cmp     r1, #16
-    blo     .Lfit_label_tail
-    veor    q2, q2, q2
-.Lfit_label_vectors:
-    vld1.8  {d0-d1}, [r0]!
-    vmax.u8 q2, q2, q0
-    sub     r1, r1, #16
-    cmp     r1, #16
-    bhs     .Lfit_label_vectors
-    vmax.u8 d4, d4, d5
-    vpmax.u8 d4, d4, d4
-    vpmax.u8 d4, d4, d4
-    vpmax.u8 d4, d4, d4
-    vmov.u8 r2, d4[0]
-    cmp     r2, #9
-    bhi     .Lfit_invalid_label
-.Lfit_label_tail:
-    cmp     r1, #0
-    beq     .Lfit_prepare
-.Lfit_label_bytes:
-    ldrb    r2, [r0], #1
-    cmp     r2, #9
-    bhi     .Lfit_invalid_label
-    subs    r1, r1, #1
-    bne     .Lfit_label_bytes
+    check_digit_labels .Lfit_invalid_label
 
-.Lfit_prepare:
     cmp     r8, #0
     beq     .Lpublish_fit
     mov     r0, r5
@@ -220,10 +226,28 @@ knn5_mnist_neighbors_fitted:
     bpl     .Linitialize
 
 .Lscan_image:
-    veor    q0, q0, q0
-    veor    q1, q1, q1
-    veor    q10, q10, q10
-    veor    q11, q11, q11
+    clear_byte_accumulators
+    add     r0, r4, #288
+    add     r8, r5, #288
+    .rept 6
+    square_byte_group r0, r8, q0, q1
+    square_byte_group r0, r8, q10, q11
+    .endr
+    reject_byte_bound
+    add     r0, r4, #224
+    add     r8, r5, #224
+    .rept 2
+    square_byte_group r0, r8, q0, q1
+    square_byte_group r0, r8, q10, q11
+    .endr
+    add     r0, r4, #480
+    add     r8, r5, #480
+    .rept 2
+    square_byte_group r0, r8, q0, q1
+    square_byte_group r0, r8, q10, q11
+    .endr
+    reject_byte_bound
+    clear_byte_accumulators
     mov     r8, r5
     mov     r12, #7
     cmp     r3, #0
@@ -297,45 +321,29 @@ knn5_mnist_neighbors_fitted:
     mov     r0, #0
     add     sp, sp, #8
     pop     {r4-r11, r12, pc}
+.Lreject_image:
+    add     r4, r4, #784
+    cmp     r3, #0
+    addne   r3, r3, #4
+    b       .Lnext_image
 .Ltoo_few_rows:
     mvn     r0, #0
     bx      lr
 .size knn5_mnist_neighbors_fitted, .-knn5_mnist_neighbors_fitted
 
 .balign 4
-/* int knn5_mnist_predict(const uint8_t *train, uint32_t n_train,
- *     const uint8_t *labels, const uint8_t *queries, uint32_t n_queries,
- *     uint8_t *predictions);
- * Labels are digits 0 through 9. Returns -1 for too few training rows or
- * an out-of-range label among the selected neighbors.
- */
-.global knn5_mnist_predict
-.type knn5_mnist_predict, %function
-knn5_mnist_predict:
-    cmp     r1, #5
-    blo     .Ltoo_few_rows
-    push    {r4-r11, r12, lr}
-    mov     r4, r0
-    mov     r5, r1
-    mov     r6, r2
-    mov     r7, r3
-    ldr     r8, [sp, #40]
-    ldr     r9, [sp, #44]
-    b       .Lpredict_setup
-.size knn5_mnist_predict, .-knn5_mnist_predict
-
-/* int knn5_mnist_predict_fitted(const struct model *model,
+/* int knn5_mnist_predict_small(const struct model *model,
  *     const uint8_t *queries, uint32_t n_queries, uint8_t *predictions);
  */
-.global knn5_mnist_predict_fitted
-.type knn5_mnist_predict_fitted, %function
-knn5_mnist_predict_fitted:
+.global knn5_mnist_predict_small
+.hidden knn5_mnist_predict_small
+.type knn5_mnist_predict_small, %function
+knn5_mnist_predict_small:
     ldr     r12, [r0, #12]
     cmp     r12, #5
     blo     .Ltoo_few_rows
     push    {r4-r11, r12, lr}
     mov     r4, r0
-    mov     r5, #0                  @ Distinguishes a fitted model from raw rows
     ldr     r6, [r0, #4]
     mov     r7, r1
     mov     r8, r2
@@ -350,16 +358,6 @@ knn5_mnist_predict_fitted:
     beq     .Lpredict_done
 
 .Lpredict_image:
-    cmp     r5, #0
-    beq     .Lpredict_fitted_image
-    mov     r0, r4
-    mov     r1, r5
-    mov     r2, r7
-    mov     r3, r10
-    bl      knn5_mnist_neighbors
-    b       .Lcount_votes
-
-.Lpredict_fitted_image:
     mov     r0, r4
     mov     r1, r7
     mov     r2, r10
@@ -407,6 +405,52 @@ knn5_mnist_predict_fitted:
 .Lpredict_return:
     add     sp, sp, #64
     pop     {r4-r11, r12, pc}
-.size knn5_mnist_predict_fitted, .-knn5_mnist_predict_fitted
+.size knn5_mnist_predict_small, .-knn5_mnist_predict_small
+
+/* Exact final score for a row from the projected candidate scan. */
+.global knn5_u8_pair
+.hidden knn5_u8_pair
+.type knn5_u8_pair, %function
+knn5_u8_pair:
+    clear_byte_accumulators
+    mov     r3, #7
+    cmp     r2, #0
+    bne     .Lpair_dot_loop
+.Lpair_distance_loop:
+    .rept 3
+    square_byte_group r0, r1, q0, q1
+    square_byte_group r0, r1, q10, q11
+    .endr
+    square_byte_group r0, r1, q0, q1
+    subs    r3, r3, #1
+    bne     .Lpair_distance_loop
+    b       .Lpair_reduce
+.Lpair_dot_loop:
+    .rept 7
+    vld1.8  {d4-d5}, [r0]!
+    vld1.8  {d6-d7}, [r1]!
+    vmull.u8 q8, d4, d6
+    vmull.u8 q9, d5, d7
+    vpadal.u16 q0, q8
+    vpadal.u16 q1, q9
+    .endr
+    subs    r3, r3, #1
+    bne     .Lpair_dot_loop
+.Lpair_reduce:
+    vadd.i32 q0, q0, q1
+    vadd.i32 q10, q10, q11
+    vadd.i32 q0, q0, q10
+    vpadd.i32 d0, d0, d1
+    vpadd.i32 d0, d0, d0
+    vmov.32 r0, d0[0]
+    bx      lr
+.size knn5_u8_pair, .-knn5_u8_pair
+
+.global knn5_u8_norm
+.hidden knn5_u8_norm
+.type knn5_u8_norm, %function
+knn5_u8_norm:
+    b       .Lsquared_norm
+.size knn5_u8_norm, .-knn5_u8_norm
 
 .section .note.GNU-stack,"",%progbits
