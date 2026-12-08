@@ -1,0 +1,15 @@
+Raspberry Pi Zero 2 W Rev 1.0
+armv7l
+PRETTY_NAME="Raspbian GNU/Linux 11 (bullseye)"
+gcc (Raspbian 10.2.1-6+rpi1) 10.2.1 20210110
+Python 3.9.2
+Source base revision: 4a6e5c9c991fe2d7a2ccf56de0c40c9e6bb7de5a
+MNIST SHA-256
+bb4813b12a37b1afec37b305bd60ba99bc64ef1addf61c82157ace9812fa7439
+CPU governor: ondemand
+CPU affinity order: 2, 3, 1, 0. Batches: 64 queries per worker. Timed checkpoint writes excluded.
+               total        used        free      shared  buff/cache   available
+Mem:             426          64         182           6         179         300
+Swap:              2           2           0
+NumPy 2.0.2 SciPy 1.13.1 scikit-learn 1.6.1
+Thread pools: [('openblas', 1), ('openmp', 1)]

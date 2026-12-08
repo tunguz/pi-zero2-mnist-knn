@@ -29,6 +29,7 @@ SIZES = (1, 16, 128, 10_000)
 BLOCK = 64
 UINT8 = ("Assembly uint8, no norms", "Assembly uint8, prepared norms")
 FLOAT32 = ("Assembly float32", "Scikit-learn float32")
+METHODS = (*UINT8, *FLOAT32)
 
 
 def check_swap():
@@ -63,12 +64,28 @@ def time_small(predict, queries, count):
     return times, output
 
 
-def time_full(name, predict, queries, pools):
+def time_full(name, predict, queries, pools, checkpoint=None):
     output = np.empty(len(queries), dtype=np.uint8)
+    workers = len(pools) + 1
+    stride = BLOCK * workers
+    previous = 0
+    previous_seconds = 0.0
+    if checkpoint is not None and checkpoint.is_file():
+        with np.load(checkpoint, allow_pickle=False) as archive:
+            prefix = archive["predictions"]
+            previous = len(prefix)
+            previous_seconds = float(archive["seconds"])
+            if (int(archive["workers"]) != workers or prefix.dtype != np.uint8
+                    or prefix.shape != (previous,) or not 0 < previous <= len(queries)
+                    or (previous != len(queries) and previous % stride)
+                    or not np.isfinite(previous_seconds) or previous_seconds <= 0):
+                raise ValueError(f"Invalid full-set checkpoint: {checkpoint}")
+            output[:previous] = prefix
+        print(f"Resuming {name} at {previous}/{len(queries)} images", flush=True)
+    checkpoint_seconds = 0.0
     last_report = perf_counter()
     start = last_report
-    stride = BLOCK * len(CPU_ORDER)
-    for first in range(0, len(queries), stride):
+    for first in range(previous, len(queries), stride):
         parts = [slice(begin, min(begin + BLOCK, len(queries)))
                  for begin in range(first, min(first + stride, len(queries)), BLOCK)]
         jobs = [(part, pool.submit(predict, queries[part])) for part, pool in zip(parts[1:], pools)]
@@ -79,14 +96,22 @@ def time_full(name, predict, queries, pools):
                 output[part] = job.result()
         now = perf_counter()
         done = parts[-1].stop
-        if first == 0 or now - last_report >= 55 or done == len(queries):
-            print(f"Progress {name}: {done}/{len(queries)} images in {now - start:.1f} s", flush=True)
+        elapsed = previous_seconds + now - start - checkpoint_seconds
+        if first == previous or now - last_report >= 55 or done == len(queries):
+            print(f"Progress {name}: {done}/{len(queries)} images in {elapsed:.1f} s", flush=True)
             last_report = now
             check_swap()
-    return [perf_counter() - start], output
+        if checkpoint is not None:
+            temporary = checkpoint.with_suffix(".tmp")
+            save_start = perf_counter()
+            with temporary.open("wb") as handle:
+                np.savez(handle, predictions=output[:done], seconds=elapsed, workers=workers)
+            temporary.replace(checkpoint)
+            checkpoint_seconds += perf_counter() - save_start
+    return [previous_seconds + perf_counter() - start - checkpoint_seconds], output
 
 
-def run_modes(predictors, queries, truth, sizes, pools, results_path, results):
+def run_modes(predictors, queries, truth, sizes, pools, results_path, results, checkpoint_full=False):
     for count in sizes:
         for name, predictor in predictors.items():
             records = results.setdefault(name, {})
@@ -95,7 +120,9 @@ def run_modes(predictors, queries, truth, sizes, pools, results_path, results):
                 continue
             print(f"Starting {name}, {count} images", flush=True)
             if count == len(truth):
-                times, output = time_full(name, predictor, queries, pools)
+                checkpoint = (results_path.parent / f"full-progress-{METHODS.index(name)}.npz"
+                              if checkpoint_full else None)
+                times, output = time_full(name, predictor, queries, pools, checkpoint)
             else:
                 predictor(queries[:1])
                 times, output = time_small(predictor, queries, count)
@@ -111,7 +138,7 @@ def run_modes(predictors, queries, truth, sizes, pools, results_path, results):
             print(f"Completed {name}, {count}: {median(times):.4f} s, {correct}/{count} correct", flush=True)
 
 
-def benchmark_uint8(dataset, queries, truth, sizes, pools, output, results):
+def benchmark_uint8(dataset, queries, truth, sizes, pools, output, results, checkpoint_full=False):
     if all(str(n) in results.get(name, {}) for name in UINT8 for n in sizes):
         return
     with TemporaryDirectory(prefix="knn5-mnist-u8-sizes-") as scratch:
@@ -124,11 +151,11 @@ def benchmark_uint8(dataset, queries, truth, sizes, pools, output, results):
         _, raw, _ = u8.fit_model(fit, train, labels, prepare_norms=False)
         _, prepared, norms = u8.fit_model(fit, train, labels)
         predictors = dict(zip(UINT8, (partial(call_uint8, predict, raw), partial(call_uint8, predict, prepared))))
-        run_modes(predictors, queries, truth, sizes, pools, output, results)
+        run_modes(predictors, queries, truth, sizes, pools, output, results, checkpoint_full)
         assert raw.images == prepared.images == train.ctypes.data and prepared.norms == norms.ctypes.data
 
 
-def benchmark_float32(dataset, queries, truth, sizes, pools, output, results):
+def benchmark_float32(dataset, queries, truth, sizes, pools, output, results, checkpoint_full=False):
     if all(str(n) in results.get(name, {}) for name in FLOAT32 for n in sizes):
         return
     gc.collect()
@@ -152,7 +179,7 @@ def benchmark_float32(dataset, queries, truth, sizes, pools, output, results):
                 return baseline.predict(batch)
 
         predictors = dict(zip(FLOAT32, (partial(float_predict, predict, model), predict_sklearn)))
-        run_modes(predictors, query, truth, sizes, pools, output, results)
+        run_modes(predictors, query, truth, sizes, pools, output, results, checkpoint_full)
 
 
 def compare_all(results, sizes):
@@ -173,27 +200,41 @@ def main():
     parser.add_argument("output_dir", type=Path)
     parser.add_argument("--dataset", type=Path, required=True)
     parser.add_argument("--sizes", nargs="+", type=int, choices=SIZES, default=SIZES)
+    parser.add_argument("--workers", type=int, choices=range(1, len(CPU_ORDER) + 1), default=len(CPU_ORDER),
+                        help="Number of pinned inference workers, including the calling thread")
+    parser.add_argument("--checkpoint-full", action="store_true",
+                        help="Save partial full-set predictions in the output directory between batches")
     args = parser.parse_args()
     dataset = args.dataset
     args.output_dir.mkdir(parents=True, exist_ok=True)
+    active_cpus = CPU_ORDER[:args.workers]
     output = args.output_dir / "results.json"
+    settings = {"cpu_order": list(active_cpus), "queries_per_worker": BLOCK}
+    saved_settings = args.output_dir / "run-settings.json"
+    if saved_settings.exists():
+        if json.loads(saved_settings.read_text()) != settings:
+            parser.error("the output directory already contains a different worker configuration")
+    else:
+        if output.exists() and active_cpus != CPU_ORDER:
+            parser.error("an existing output without worker settings can only be reused with four workers")
+        save_results(saved_settings, settings)
     results = json.loads(output.read_text()) if output.exists() else {}
     assert set(CPU_ORDER) == os.sched_getaffinity(0)
-    os.sched_setaffinity(0, {CPU_ORDER[0]})
+    os.sched_setaffinity(0, {active_cpus[0]})
     with np.load(dataset, allow_pickle=False) as archive:
         queries = archive["Xte"]
         truth = archive["yte"]
     assert queries.shape == (10_000, 784) and queries.dtype == np.uint8 and truth.shape == (10_000,)
-    print(f"scikit-learn {sklearn.__version__}. CPU order {CPU_ORDER}. All 60,000 training rows per model.", flush=True)
+    print(f"scikit-learn {sklearn.__version__}. CPU order {active_cpus}. All 60,000 training rows per model.", flush=True)
     with ExitStack() as stack:
         pools = [stack.enter_context(ThreadPoolExecutor(max_workers=1, initializer=os.sched_setaffinity, initargs=(0, {cpu})))
-                 for cpu in CPU_ORDER[1:]]
-        assert [pool.submit(os.sched_getaffinity, 0).result() for pool in pools] == [{cpu} for cpu in CPU_ORDER[1:]]
+                 for cpu in active_cpus[1:]]
+        assert [pool.submit(os.sched_getaffinity, 0).result() for pool in pools] == [{cpu} for cpu in active_cpus[1:]]
         for sizes in (tuple(size for size in args.sizes if size < 10_000),
                       tuple(size for size in args.sizes if size == 10_000)):
             if sizes:
-                benchmark_uint8(dataset, queries, truth, sizes, pools, output, results)
-                benchmark_float32(dataset, queries, truth, sizes, pools, output, results)
+                benchmark_uint8(dataset, queries, truth, sizes, pools, output, results, args.checkpoint_full)
+                benchmark_float32(dataset, queries, truth, sizes, pools, output, results, args.checkpoint_full)
     compare_all(results, args.sizes)
     print("Complete. Zero swap used by inference process.", flush=True)
 

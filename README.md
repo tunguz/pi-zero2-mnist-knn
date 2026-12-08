@@ -47,6 +47,29 @@ The three assembly methods and scikit-learn produced identical labels across bot
 
 [Pi 5 refreshed raw results](https://github.com/tunguz/pi-5-mnist-knn/tree/main/reports/data/pi5-refresh) · [Pi 5 optimization report](https://github.com/tunguz/pi-5-mnist-knn/blob/48f49f03b4a9c86f3f24d7d4155d8527c762759b/reports/optimization.md) · [Pi Zero 2 W optimization report](https://github.com/tunguz/pi-zero2-mnist-knn/blob/6c1be5d619e53eef8a200b394c0a92b1f0a8ff33/reports/zero2-optimization.md) · [Pi Zero 2 W refreshed assembly raw results](https://github.com/tunguz/pi-zero2-mnist-knn/tree/main/reports/data/zero2-assembly-refresh) · [Pi Zero 2 W refreshed scikit-learn raw results](https://github.com/tunguz/pi-zero2-mnist-knn/tree/main/reports/data/zero2-sklearn-refresh)
 
+## Full MNIST inference scaling
+
+Each run predicted all 10,000 test images against 60,000 in-memory training images. Workers were pinned in the order **2, 3, 1, 0**, with 64 queries per worker per batch and one BLAS and OpenMP thread per worker. The 1-, 2-, and 3-worker columns are new measurements. The 4-worker column uses the previously measured full-set run on each board with the same batch size and pinning.
+
+Times are in seconds. Parentheses show speedup relative to one worker for the same method on the same board. Fit, loading, normalization, and checkpoint writes are outside the timed inference.
+
+After an out-of-memory interruption on the Pi Zero 2 W, the two-worker scikit-learn run completed in a fresh process.
+
+| Board | Inference path | 1 worker (s) | 2 workers (s, speedup) | 3 workers (s, speedup) | 4 workers (s, speedup) |
+|---|---|---:|---:|---:|---:|
+| Pi 5 | Assembly `uint8`, no norms | 5.99 | 3.00 (2.00×) | 2.06 (2.91×) | 1.78 (3.37×) |
+| Pi 5 | Assembly `uint8`, prepared norms | 6.06 | 3.03 (2.00×) | 2.08 (2.91×) | 1.81 (3.35×) |
+| Pi 5 | Assembly `float32` | 33.40 | 16.81 (1.99×) | 11.79 (2.83×) | 10.83 (3.08×) |
+| Pi 5 | scikit-learn `float32` | 76.81 | 41.82 (1.84×) | 53.40 (1.44×) | 73.84 (1.04×) |
+| Pi Zero 2 W | Assembly `uint8`, no norms | 157.30 | 79.43 (1.98×) | 53.50 (2.94×) | 41.34 (3.81×) |
+| Pi Zero 2 W | Assembly `uint8`, prepared norms | 156.28 | 78.85 (1.98×) | 53.10 (2.94×) | 41.14 (3.80×) |
+| Pi Zero 2 W | Assembly `float32` | 453.50 | 247.05 (1.84×) | 163.62 (2.77×) | 191.60 (2.37×) |
+| Pi Zero 2 W | scikit-learn `float32` | 1423.89 | 827.77 (1.72×) | 494.75 (2.88×) | 440.29 (3.23×) |
+
+Predictions matched across all worker counts, methods, and boards, with **9,688 of 10,000 images correct (96.88%)**.
+
+[Pi 5 scaling measurements](https://github.com/tunguz/pi-5-mnist-knn/tree/main/reports/data/inference-scaling) · [Pi Zero 2 W scaling measurements](https://github.com/tunguz/pi-zero2-mnist-knn/tree/main/reports/data/inference-scaling) · [Pi 5 four-worker results](https://github.com/tunguz/pi-5-mnist-knn/tree/fa58f82b9d1bcfc64b3b1469f95865e083101af8/reports/data/pi5-refresh) · [Pi Zero 2 W four-worker assembly results](https://github.com/tunguz/pi-zero2-mnist-knn/tree/832bbfc04e047a159572215ed01f673f1b35c812/reports/data/zero2-assembly-refresh) · [Pi Zero 2 W four-worker scikit-learn results](https://github.com/tunguz/pi-zero2-mnist-knn/tree/832bbfc04e047a159572215ed01f673f1b35c812/reports/data/zero2-sklearn-refresh)
+
 ## ARM32 optimization benchmarks
 
 The original and optimized kernels ran on the same Pi Zero 2 W with all 60,000 training images in RAM. The optimized kernels matched all original predictions and scored **96.88%** on the full test set.

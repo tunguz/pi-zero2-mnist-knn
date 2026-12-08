@@ -1,0 +1,8 @@
+{
+  "cpu_order": [
+    2,
+    3,
+    1
+  ],
+  "queries_per_worker": 64
+}

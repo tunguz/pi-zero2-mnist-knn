@@ -1,0 +1,32 @@
+scikit-learn 1.6.1. CPU order (2, 3, 1). All 60,000 training rows per model.
+Starting Assembly uint8, no norms, 10000 images
+Progress Assembly uint8, no norms: 192/10000 images in 1.0 s
+Progress Assembly uint8, no norms: 10000/10000 images in 53.5 s
+Completed Assembly uint8, no norms, 10000: 53.4991 s, 9688/10000 correct
+Starting Assembly uint8, prepared norms, 10000 images
+Progress Assembly uint8, prepared norms: 192/10000 images in 1.0 s
+Progress Assembly uint8, prepared norms: 10000/10000 images in 53.1 s
+Completed Assembly uint8, prepared norms, 10000: 53.1019 s, 9688/10000 correct
+Available memory before loading: 240.9 MiB
+Starting Assembly float32, 10000 images
+Progress Assembly float32: 192/10000 images in 2.9 s
+Progress Assembly float32: 3648/10000 images in 60.5 s
+Progress Assembly float32: 6912/10000 images in 116.1 s
+Progress Assembly float32: 10000/10000 images in 163.6 s
+Completed Assembly float32, 10000: 163.6241 s, 9688/10000 correct
+Starting Scikit-learn float32, 10000 images
+Progress Scikit-learn float32: 192/10000 images in 13.3 s
+Progress Scikit-learn float32: 1344/10000 images in 69.5 s
+Progress Scikit-learn float32: 2496/10000 images in 125.2 s
+Progress Scikit-learn float32: 3648/10000 images in 180.5 s
+Progress Scikit-learn float32: 4800/10000 images in 236.4 s
+Progress Scikit-learn float32: 5952/10000 images in 292.2 s
+Progress Scikit-learn float32: 7104/10000 images in 349.1 s
+Progress Scikit-learn float32: 8256/10000 images in 406.0 s
+Progress Scikit-learn float32: 9408/10000 images in 463.0 s
+Progress Scikit-learn float32: 10000/10000 images in 494.8 s
+Completed Scikit-learn float32, 10000: 494.7521 s, 9688/10000 correct
+Agreement Assembly uint8, no norms vs scikit-learn, 10000: 10000/10000
+Agreement Assembly uint8, prepared norms vs scikit-learn, 10000: 10000/10000
+Agreement Assembly float32 vs scikit-learn, 10000: 10000/10000
+Complete. Zero swap used by inference process.
