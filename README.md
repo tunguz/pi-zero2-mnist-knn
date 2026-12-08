@@ -4,7 +4,7 @@ Exact 5-nearest-neighbor classification on a Pi Zero 2 W running 32-bit Raspberr
 
 ## Optimized Pi 5 vs. Pi Zero 2 W benchmarks
 
-Both optimized builds ran exact Euclidean 5-NN on the same 60,000 MNIST training images in RAM. The timings compare each board with its native assembly build and operating environment. Cross-board speedups divide the Pi Zero 2 W time by the Pi 5 time. Speedups vs. scikit-learn divide the scikit-learn time by the method time on the same board. The Pi Zero 2 W scikit-learn 1.6.1 baselines were refreshed on December 8, 2026, using the same dataset, CPU pinning, and inference batch sizes as the optimized assembly.
+Both optimized builds ran exact Euclidean 5-NN on the same 60,000 MNIST training images in RAM. The timings compare each board with its native assembly build and operating environment. Cross-board speedups divide the Pi Zero 2 W time by the Pi 5 time. Speedups vs. scikit-learn divide the scikit-learn time by the method time on the same board. The Pi Zero 2 W optimized assembly and scikit-learn 1.6.1 measurements were refreshed on December 8, 2026, with the same dataset, CPU pinning, and inference batch sizes.
 
 ### Optimized fit on one pinned core
 
@@ -12,10 +12,10 @@ Median milliseconds across nine timed fits after warm-up on CPU 2. Input arrays 
 
 | Fit path | Pi 5 (ms) | Pi Zero 2 W (ms) | Pi 5 vs. Zero 2 W | Pi 5 vs. scikit-learn | Pi Zero 2 W vs. scikit-learn |
 |---|---:|---:|---:|---:|---:|
-| Assembly `uint8`, no norms | 0.079 | 0.179 | 2.27× | 72.87× | 141.36× |
-| Assembly `uint8`, eager norms | 4.413 | 27.102 | 6.14× | 1.30× | 0.93× |
+| Assembly `uint8`, no norms | 0.079 | 0.333 | 4.22× | 72.87× | 75.98× |
+| Assembly `uint8`, eager norms | 4.413 | 27.129 | 6.15× | 1.30× | 0.93× |
 | scikit-learn `uint8` | 5.757 | 25.303 | 4.40× | 1.00× | 1.00× |
-| Assembly `float32`, eager norms | 13.926 | 85.290 | 6.12× | 1.57× | 1.94× |
+| Assembly `float32`, eager norms | 13.926 | 85.398 | 6.13× | 1.57× | 1.94× |
 | scikit-learn `float32` | 21.853 | 165.875 | 7.59× | 1.00× | 1.00× |
 
 The Pi Zero 2 W’s eager `uint8` assembly fit took about 7% longer than scikit-learn’s `uint8` fit.
@@ -26,26 +26,26 @@ Times are in seconds and exclude fit, loading, and normalization. The 1-, 16-, a
 
 | Test images | Inference path | Pi 5 (s) | Pi Zero 2 W (s) | Pi 5 vs. Zero 2 W | Pi 5 vs. scikit-learn | Pi Zero 2 W vs. scikit-learn |
 |---:|---|---:|---:|---:|---:|---:|
-| 1 | Assembly `uint8`, no norms | 0.0018 | 0.0296 | 16.68× | 53.27× | 51.04× |
-| 1 | Assembly `uint8`, prepared norms | 0.0017 | 0.0296 | 16.93× | 53.98× | 50.98× |
-| 1 | Assembly `float32` | 0.0066 | 0.0595 | 8.95× | 14.20× | 25.35× |
+| 1 | Assembly `uint8`, no norms | 0.0018 | 0.0320 | 18.09× | 53.27× | 47.08× |
+| 1 | Assembly `uint8`, prepared norms | 0.0017 | 0.0295 | 16.89× | 53.98× | 51.08× |
+| 1 | Assembly `float32` | 0.0066 | 0.0643 | 9.67× | 14.20× | 23.47× |
 | 1 | scikit-learn `float32` | 0.0944 | 1.5082 | 15.99× | 1.00× | 1.00× |
-| 16 | Assembly `uint8`, no norms | 0.0123 | 0.2735 | 22.26× | 14.82× | 11.14× |
-| 16 | Assembly `uint8`, prepared norms | 0.0124 | 0.2720 | 21.88× | 14.65× | 11.20× |
-| 16 | Assembly `float32` | 0.0658 | 0.7225 | 10.98× | 2.77× | 4.22× |
+| 16 | Assembly `uint8`, no norms | 0.0123 | 0.2739 | 22.29× | 14.82× | 11.12× |
+| 16 | Assembly `uint8`, prepared norms | 0.0124 | 0.2725 | 21.92× | 14.65× | 11.18× |
+| 16 | Assembly `float32` | 0.0658 | 1.0985 | 16.69× | 2.77× | 2.77× |
 | 16 | scikit-learn `float32` | 0.1821 | 3.0470 | 16.73× | 1.00× | 1.00× |
-| 128 | Assembly `uint8`, no norms | 0.0769 | 2.0175 | 26.25× | 11.65× | 7.39× |
-| 128 | Assembly `uint8`, prepared norms | 0.0776 | 2.0039 | 25.83× | 11.54× | 7.44× |
-| 128 | Assembly `float32` | 0.4235 | 5.3979 | 12.75× | 2.11× | 2.76× |
+| 128 | Assembly `uint8`, no norms | 0.0769 | 2.0195 | 26.27× | 11.65× | 7.38× |
+| 128 | Assembly `uint8`, prepared norms | 0.0776 | 2.0060 | 25.86× | 11.54× | 7.43× |
+| 128 | Assembly `float32` | 0.4235 | 5.4771 | 12.93× | 2.11× | 2.72× |
 | 128 | scikit-learn `float32` | 0.8953 | 14.9065 | 16.65× | 1.00× | 1.00× |
-| 10,000 | Assembly `uint8`, no norms | 1.7719 | 40.8128 | 23.03× | 41.50× | 10.79× |
-| 10,000 | Assembly `uint8`, prepared norms | 1.7667 | 40.4824 | 22.91× | 41.63× | 10.88× |
-| 10,000 | Assembly `float32` | 10.0776 | 161.9440 | 16.07× | 7.30× | 2.72× |
+| 10,000 | Assembly `uint8`, no norms | 1.7719 | 41.3372 | 23.33× | 41.50× | 10.65× |
+| 10,000 | Assembly `uint8`, prepared norms | 1.7667 | 41.1381 | 23.29× | 41.63× | 10.70× |
+| 10,000 | Assembly `float32` | 10.0776 | 191.5952 | 19.01× | 7.30× | 2.30× |
 | 10,000 | scikit-learn `float32` | 73.5412 | 440.2905 | 5.99× | 1.00× | 1.00× |
 
 The three assembly methods and scikit-learn produced identical labels across both boards and correctly classified **9,688 of 10,000 images (96.88%)**.
 
-[Pi 5 optimization report and scikit-learn results](https://github.com/tunguz/pi-5-mnist-knn/blob/48f49f03b4a9c86f3f24d7d4155d8527c762759b/reports/optimization.md) · [Pi Zero 2 W optimization report](https://github.com/tunguz/pi-zero2-mnist-knn/blob/6c1be5d619e53eef8a200b394c0a92b1f0a8ff33/reports/zero2-optimization.md) · [Pi Zero 2 W refreshed scikit-learn raw results](https://github.com/tunguz/pi-zero2-mnist-knn/tree/main/reports/data/zero2-sklearn-refresh)
+[Pi 5 optimization report and scikit-learn results](https://github.com/tunguz/pi-5-mnist-knn/blob/48f49f03b4a9c86f3f24d7d4155d8527c762759b/reports/optimization.md) · [Pi Zero 2 W optimization report](https://github.com/tunguz/pi-zero2-mnist-knn/blob/6c1be5d619e53eef8a200b394c0a92b1f0a8ff33/reports/zero2-optimization.md) · [Pi Zero 2 W refreshed assembly raw results](https://github.com/tunguz/pi-zero2-mnist-knn/tree/main/reports/data/zero2-assembly-refresh) · [Pi Zero 2 W refreshed scikit-learn raw results](https://github.com/tunguz/pi-zero2-mnist-knn/tree/main/reports/data/zero2-sklearn-refresh)
 
 ## ARM32 optimization benchmarks
 
