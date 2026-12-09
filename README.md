@@ -2,6 +2,21 @@
 
 Exact 5-nearest-neighbor classification on a Pi Zero 2 W running 32-bit Raspberry Pi OS. The A32 NEON implementations keep the 60,000 training images in RAM. One stores pixels as `uint8`, with optional squared-norm preparation. The other uses `float32` and searches in training blocks with direct squared differences. Both use uniform voting and break ties by lower training index or lower digit label.
 
+## Full MNIST int8 neural network
+
+The 784 → 64 → 10 network was trained on all 60,000 MNIST training images. Both builds used the same exported weights and all 10,000 test images. The packed ARMv7 NEON widening multiply kernel computes four output neurons together, sharing input loads.
+
+| Pinned cores | Original (s) | Packed (s) | Speedup | Accuracy in both builds |
+|---:|---:|---:|---:|---:|
+| 1 | 0.5274 | 0.2668 | 1.98× | 9,757/10,000 (97.57%) |
+| 2 | 0.2669 | 0.1368 | 1.95× | 9,757/10,000 (97.57%) |
+| 3 | 0.1805 | 0.0930 | 1.94× | 9,757/10,000 (97.57%) |
+| 4 | 0.1360 | 0.0706 | 1.93× | 9,757/10,000 (97.57%) |
+
+Times are medians of three full passes in 128-image batches. Each original and packed pair ran in the same session. Every prediction and all 100,000 integer class scores matched the NumPy reference on every pass.
+
+[Source and reproduction commands](benchmarks/int8-network/README.md) · [Raw results](benchmarks/int8-network/results) · [Comparison across all three boards](https://github.com/tunguz/pico2-mnist-benchmarks#full-10000-image-int8-comparison)
+
 ## Optimized Pi 5 vs. Pi Zero 2 W benchmarks
 
 Both optimized builds ran exact Euclidean 5-NN on the same 60,000 MNIST training images in RAM. The timings compare each board with its native assembly build and operating environment. Cross-board speedups divide the Pi Zero 2 W time by the Pi 5 time. Speedups vs. scikit-learn divide the scikit-learn time by the method time on the same board. The optimized assembly and scikit-learn 1.6.1 benchmarks on both boards were refreshed on December 8, 2026, using the same dataset, CPU pinning, and inference batch sizes.
